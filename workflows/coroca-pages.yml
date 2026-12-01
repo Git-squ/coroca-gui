@@ -1,0 +1,58 @@
+# coroca pages: ビルドしたGUIをGitHub Pagesで公開する(手動実行のみ・任意)
+# 置き場所: .github/workflows/coroca-pages.yml
+#
+# 事前設定: リポジトリの Settings → Pages → Build and deployment → Source を「GitHub Actions」にする。
+# 注意: GitHub Freeプランでは、Pagesを使えるのは公開(public)リポジトリだけ。
+# 公開URL: https://<ユーザー名>.github.io/<リポジトリ名>/editor.html
+name: coroca pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # プロジェクトページは https://<user>.github.io/<repo>/ のサブパスで配信されるので ROOT を合わせる
+      - name: Build (production, sub-path)
+        env:
+          NODE_ENV: production
+          NODE_OPTIONS: --max-old-space-size=4096
+          ROOT: /${{ github.event.repository.name }}/
+        run: npm run build
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,27 @@
+# coroca inspect: TurboWarpのソースから「coroca化に必要な情報」を集めて成果物にする(手動実行のみ・数十秒)
+# 置き場所: .github/workflows/coroca-inspect.yml
+name: coroca inspect
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Collect source facts
+        run: bash coroca/inspect.sh coroca-inspect
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coroca-inspect
+          path: coroca-inspect
+          retention-days: 14
+          include-hidden-files: true
+          if-no-files-found: error

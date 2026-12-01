@@ -1,0 +1,21 @@
+{
+  "tokens": {
+    "coroca-50": "#f3f0ff",
+    "coroca-100": "#e2dbff",
+    "coroca-200": "#c6b8ff",
+    "coroca-300": "#a58fff",
+    "coroca-400": "#886bff",
+    "coroca-500": "#704dff",
+    "coroca-600": "#4f24ff",
+    "coroca-700": "#3000f5",
+    "coroca-800": "#2600c2",
+    "coroca-900": "#1e0099"
+  },
+  "meta": {
+    "hue_deg": 252,
+    "contrast_white_on_500": 5.01,
+    "contrast_white_on_600": 6.93,
+    "scratch_purple_for_reference": "#855cd6",
+    "note": "500 がロゴの色。明暗はHSLの明度だけを動かした目安(最終的なテーマ値は実ファイルの形式を見てから調整する)"
+  }
+}

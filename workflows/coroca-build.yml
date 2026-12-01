@@ -1,0 +1,82 @@
+# coroca build: ビルド → ヘッドレスChromiumで開いてスクリーンショット → 成果物としてアップロード
+# 置き場所: .github/workflows/coroca-build.yml
+name: coroca build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop, main]
+    paths-ignore:
+      - '**.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coroca-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Show environment
+        run: |
+          node -v
+          npm -v
+          df -h . | tail -1
+          free -h | head -2
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (production)
+        env:
+          NODE_ENV: production
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build
+
+      - name: Build summary
+        run: |
+          {
+            echo '### coroca build'
+            echo
+            echo "- build/ size: $(du -sh build | cut -f1)"
+            echo "- files: $(find build -type f | wc -l)"
+            echo '- top level:'
+            ls build | head -30 | sed 's/^/  - /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 失敗してもビルド成果物のアップロードは続ける(最初のうちは「情報を集める」のが目的)
+      - name: Smoke test (headless Chromium)
+        continue-on-error: true
+        run: |
+          set -e
+          python3 -m venv "$RUNNER_TEMP/pw"
+          PY="$RUNNER_TEMP/pw/bin/python"
+          "$PY" -m pip install --quiet --disable-pip-version-check playwright
+          "$PY" -m playwright install --with-deps chromium
+          "$PY" coroca/smoke.py build coroca-smoke
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coroca-build
+          path: build
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coroca-smoke
+          path: coroca-smoke
+          retention-days: 14
+          if-no-files-found: ignore
