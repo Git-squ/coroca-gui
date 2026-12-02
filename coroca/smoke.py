@@ -77,11 +77,11 @@ PROBE_JS = r"""
     }
     return null;
   };
-  const topEl = document.elementFromPoint(Math.floor(window.innerWidth / 2), 10);
+  const topEl = document.elementFromPoint(3, 3);
   const topImages = [...document.querySelectorAll('img, svg, image')]
     .filter((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < 70 && r.width > 0; })
     .slice(0, 16)
-    .map((e) => { const r = e.getBoundingClientRect(); return { tag: e.tagName, cls: clsOf(e), src: (e.currentSrc || e.getAttribute('src') || e.getAttribute('href') || '').slice(0, 220), w: Math.round(r.width), h: Math.round(r.height) }; });
+    .map((e) => { const r = e.getBoundingClientRect(); return { tag: e.tagName, cls: clsOf(e), alt: e.getAttribute('alt') || '', src: (e.currentSrc || e.getAttribute('src') || e.getAttribute('href') || '').slice(0, 220), w: Math.round(r.width), h: Math.round(r.height) }; });
   const head = [...document.querySelectorAll('meta[name], link[rel*=icon], link[rel=manifest]')].map((e) => e.outerHTML.slice(0, 240));
   return { title: document.title, lang: document.documentElement.lang, canvases: document.querySelectorAll('canvas').length,
            textLen: document.body ? document.body.innerText.length : 0, webgl, menuBar: walkBg(topEl), topImages, head, rootVars, inlineVars,
@@ -90,6 +90,14 @@ PROBE_JS = r"""
 """
 
 LAUNCH_ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+
+
+def same_color(a, b, tol=1):
+    """'rgb(112, 77, 255)' 形式どうしを、各成分 ±tol(丸めの差)まで同じ色とみなす"""
+    import re
+    ra = [int(x) for x in re.findall(r'\d+', a)[:3]]
+    rb = [int(x) for x in re.findall(r'\d+', b)[:3]]
+    return len(ra) == 3 and len(rb) == 3 and all(abs(x - y) <= tol for x, y in zip(ra, rb))
 
 
 def serve(root, base):
@@ -108,6 +116,9 @@ def main():
     ap.add_argument('--base', default='/')
     ap.add_argument('--page', default='editor.html')
     ap.add_argument('--wait', type=float, default=5.0, help='描画後の待ち秒数')
+    ap.add_argument('--expect-title', default='', help='<title> にこの文字列が含まれることを確認')
+    ap.add_argument('--expect-menu-bg', default='', help='ライトテーマのメニューバー背景色(例: "rgb(112, 77, 255)")を確認')
+    ap.add_argument('--expect-logo-alt', default='', help='画面上部に alt がこの値の画像があることを確認')
     args = ap.parse_args()
 
     root = Path(args.build_dir).resolve()
@@ -150,6 +161,14 @@ def main():
             info['loadSeconds'] = round(time.time() - t0, 1)
             info['logs'] = logs[:80]
             report['pages'][scheme] = info
+            if args.expect_title and args.expect_title.lower() not in info['title'].lower():
+                report['failures'].append(f"{scheme}: <title> に「{args.expect_title}」が含まれない (title={info['title']!r})")
+            if scheme == 'light' and args.expect_menu_bg:
+                got = ((info['menuBar'] or {}).get('bg') or '')
+                if not same_color(got, args.expect_menu_bg):
+                    report['failures'].append(f"light: メニューバーの背景色が期待と違う (期待 {args.expect_menu_bg} / 実際 {got or '不明'})")
+            if args.expect_logo_alt and not any(i.get('alt') == args.expect_logo_alt for i in info['topImages']):
+                report['failures'].append(f"{scheme}: 画面上部に alt=\"{args.expect_logo_alt}\" のロゴ画像が見つからない")
             if info['canvases'] == 0:
                 report['failures'].append(f'{scheme}: canvasが無い')
             if info['textLen'] < 20:

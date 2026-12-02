@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+    <head>
+        <title>{{APP_NAME}} プライバシーポリシー / Privacy Policy</title>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+            body {
+                font-family: "Helvetica Neue", Helvetica, Arial, "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+                margin: 0; padding: 0; line-height: 1.7;
+            }
+            header {
+                background-color: #704dff;
+                color: white;
+                text-align: center;
+                padding: 20px 0;
+            }
+            main {
+                max-width: 640px;
+                margin: auto;
+                padding: 0 12px 48px;
+            }
+            .draft {
+                border: 2px solid #704dff;
+                border-radius: 6px;
+                padding: 8px 12px;
+            }
+            @media (prefers-color-scheme: dark) {
+                body { background: #111; color: #eee; }
+                a { color: #4af; }
+            }
+        </style>
+    </head>
+
+    <body>
+        <header>
+            <h1>{{APP_NAME}} プライバシーポリシー</h1>
+        </header>
+
+        <main>
+            <!-- UPDATE THIS WHEN MAKING CONTENT CHANGES (外部サービスの利用を変えたら、この文書も必ず更新する) -->
+            <p><i>更新日: 2026年12月2日</i></p>
+
+            <p class="draft"><strong>これは開発中のドラフトです。</strong>公開前に見直します。
+            現在の実装で、データがどこへ送られるかを正直に書いています。</p>
+
+            <p>{{APP_NAME}} は、ブラウザの中で動くScratch互換のエディタです(<a href="https://turbowarp.org/">TurboWarp</a> をもとにしています)。</p>
+
+            <h2>あなたのブラウザに保存されるもの</h2>
+            <p>テーマやアドオンの設定、クラウド変数用のランダムなユーザー名、復元ポイント(自動バックアップ)などは、あなたのブラウザ内に保存され、{{APP_NAME}} の運営者には送られません。ブラウザのサイトデータを消すと一緒に消えます。</p>
+
+            <h2>作品ファイル</h2>
+            <p>作品の編集と実行はあなたのブラウザの中で行われます。{{APP_NAME}} は現在、作品を預かるサーバーを持っていないので、作品ファイルが {{APP_NAME}} にアップロードされることはありません。</p>
+
+            <h2>外部サービスへの通信(現在の実装)</h2>
+            <p>{{APP_NAME}} は次の機能で、TurboWarp が運営するサービスに通信します。通信先には、あなたのIPアドレスなど、通常のWebアクセスで送られる情報が届きます。取り扱いは <a href="https://turbowarp.org/privacy.html">TurboWarp のプライバシーポリシー</a> に従います。{{APP_NAME}} 独自のサービスを用意した時点で置き換え、この文書も更新します。</p>
+            <ul>
+                <li><strong>Scratch から作品IDで読み込むとき:</strong> ScratchのAPIはブラウザから直接使えないため、中継サービス(trampoline.turbowarp.org)を経由します。作品ID、作者のアイコンなどの取得リクエストが届きます。</li>
+                <li><strong>拡張機能ギャラリー:</strong> 拡張機能の一覧とファイルを extensions.turbowarp.org から取得します。</li>
+                <li><strong>クラウド変数:</strong> クラウド変数を使う作品を開くと、既定では TurboWarp のサーバー(clouddata.turbowarp.org)に、作品IDとユーザー名が送られます。クラウド変数の値は、同時に接続している全員に公開されます。URLパラメータ <code>cloud_host</code> で接続先を変えられます。</li>
+            </ul>
+            <p>閲覧数カウント機能(TurboWarp の「windchime」)は、{{APP_NAME}} では無効にしています。</p>
+
+            <h2>拡張機能</h2>
+            <p>一部の拡張機能は、機能のために外部のAPI(たとえばScratchのAPI)と通信します。公式ギャラリーの拡張機能は、信頼できないサイトへアクセスするときに許可を求めますが、100%確実とは限りません。URLやファイルから読み込むカスタム拡張機能は、読み込み時に許可を求められ、許可すると拡張機能が各種の確認ダイアログを回避できます。</p>
+
+            <h2>他のサイトから作品を読み込むとき</h2>
+            <p>他のWebサイトから作品を読み込むときは、そのサイトのプライバシーポリシーが適用されます。</p>
+
+            <h2>配信元のログ</h2>
+            <p>このサイトを配信しているサービス(たとえば GitHub Pages)が、通常のアクセスログ(IPアドレスなど)を記録することがあります。現在の {{APP_NAME}} には、アクセス解析や広告のためのスクリプトは入っていません。</p>
+
+            <h2>連絡先</h2>
+            <p>プライバシーなどのご連絡は <a href="{{FEEDBACK_URL}}">{{FEEDBACK_URL}}</a> へお願いします。</p>
+
+            <hr>
+
+            <h2>Summary (English)</h2>
+            <p><strong>This is a development draft.</strong> {{APP_NAME}} runs in your browser; your projects are not uploaded to {{APP_NAME}}. Settings and restore points stay in your browser. Currently, some features contact services run by TurboWarp, which receive your IP address and the data below, under <a href="https://turbowarp.org/privacy.html">TurboWarp's privacy policy</a>: loading a project from Scratch by ID (project ID, via trampoline.turbowarp.org), the extension gallery (extensions.turbowarp.org), and cloud variables (project ID and username, via clouddata.turbowarp.org by default; values are public). The view counter (windchime) is disabled. Contact: <a href="{{FEEDBACK_URL}}">{{FEEDBACK_URL}}</a></p>
+        </main>
+    </body>
+</html>

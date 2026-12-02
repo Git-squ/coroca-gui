@@ -1,0 +1,107 @@
+# coroca apply branding: ブランド(名前・ロゴ・色・アイコン・リンク・プライバシー)を適用 → ビルド → ブラウザで確認 → ブランチへコミット
+# 置き場所: .github/workflows/coroca-apply-branding.yml
+#
+# 使い方: Actions → coroca apply branding → Run workflow
+#   ・最初は「merge_to_default_branch」を OFF のまま実行する。ブランチ coroca/branding にだけ反映される(既定のブランチは変わらない)
+#   ・成果物 coroca-smoke のスクリーンショットで見た目を確認し、良ければ、
+#     (a) このワークフローを「merge_to_default_branch」ON で再実行するか、(b) GitHub上で coroca/branding を develop にマージする
+name: coroca apply branding
+
+on:
+  workflow_dispatch:
+    inputs:
+      merge_to_default_branch:
+        description: 'ビルドと画面の確認が通ったら、既定のブランチ(develop)にも反映する(最初は OFF 推奨)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: coroca-apply-branding
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # GITHUB_REPOSITORY(例: Git-squ/coroca-gui)から、Feedback / Source Code のリンク先を自動で決める
+      - name: Apply coroca branding
+        run: node coroca/branding/apply.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (production)
+        env:
+          NODE_ENV: production
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build
+
+      # ブランドが画面に実際に反映されたかを自動判定する(タイトル / ライトテーマのメニューバー色 / ロゴ画像)
+      - name: Smoke test with brand expectations
+        id: smoke
+        continue-on-error: true
+        run: |
+          set -e
+          python3 -m venv "$RUNNER_TEMP/pw"
+          PY="$RUNNER_TEMP/pw/bin/python"
+          "$PY" -m pip install --quiet --disable-pip-version-check playwright
+          "$PY" -m playwright install --with-deps chromium
+          "$PY" coroca/smoke.py build coroca-smoke \
+            --expect-title coroca \
+            --expect-menu-bg "rgb(112, 77, 255)" \
+            --expect-logo-alt coroca
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coroca-build
+          path: build
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coroca-smoke
+          path: coroca-smoke
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # ビルドが通ったら、変更をブランチ coroca/branding にコミットする(毎回作り直す生成ブランチ)
+      - name: Commit branding to branch coroca/branding
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b coroca/branding
+          git add -A -- . ':!build' ':!node_modules' ':!dist' ':!coroca-smoke'
+          git status --short
+          if git diff --cached --quiet; then
+            echo "変更はありません(適用済み)"
+          else
+            git commit -m "coroca: branding (name, logo, accent color, icons, links, privacy)"
+            git push --force origin coroca/branding
+          fi
+
+      - name: Summary
+        run: |
+          {
+            echo ''
+            echo "- ブランチ: \`coroca/branding\`"
+            echo "- 画面の確認(スモークテスト): ${{ steps.smoke.outcome }}"
+            echo "- 既定ブランチへの反映: ${{ inputs.merge_to_default_branch }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 画面の確認が通ったときだけ、既定のブランチ(develop)へ反映する
+      - name: Merge to the default branch
+        if: ${{ inputs.merge_to_default_branch && steps.smoke.outcome == 'success' }}
+        run: git push origin "HEAD:${{ github.event.repository.default_branch }}"
