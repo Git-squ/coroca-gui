@@ -1,0 +1,119 @@
+# coroca apply branding: ブランド(名前・ロゴ・色・アイコン・リンク・プライバシー)を適用 → ビルド → ブラウザで確認 → ブランチへコミット
+# 置き場所: .github/workflows/coroca-apply-branding.yml
+#
+# 使い方: Actions → coroca apply branding → Run workflow
+#   通常:        そのまま実行(ビルド + 画面の自動確認 + ブランチ coroca/branding へコミット)。10〜20分
+#   すぐ反映:    commit_only を ON にすると、ビルドと画面確認を省略して、適用とコミットだけ行う(1〜2分)。
+#                すでにスクリーンショットで確認済みのときに使う
+#   merge_to_default_branch を ON にすると、コミット後に既定のブランチ(develop)にも反映する
+#                (commit_only でないときは、画面の自動確認が通った場合だけ)
+name: coroca apply branding
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_only:
+        description: 'ビルドと画面確認を省略して、適用とコミットだけ行う(確認済みのとき)'
+        type: boolean
+        default: false
+      merge_to_default_branch:
+        description: 'コミット後、既定のブランチ(develop)にも反映する(最初は OFF 推奨)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: coroca-apply-branding
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # GITHUB_REPOSITORY(例: Git-squ/coroca-gui)から、Feedback / Source Code のリンク先を自動で決める
+      - name: Apply coroca branding
+        run: node coroca/branding/apply.mjs
+
+      - name: Install dependencies
+        if: ${{ !inputs.commit_only }}
+        run: npm ci
+
+      - name: Build (production)
+        if: ${{ !inputs.commit_only }}
+        env:
+          NODE_ENV: production
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build
+
+      # ブランドが画面に実際に反映されたかを自動判定する(タイトル / ライトテーマのメニューバー色 / ロゴ画像)
+      - name: Smoke test with brand expectations
+        id: smoke
+        if: ${{ !inputs.commit_only }}
+        continue-on-error: true
+        run: |
+          set -e
+          python3 -m venv "$RUNNER_TEMP/pw"
+          PY="$RUNNER_TEMP/pw/bin/python"
+          "$PY" -m pip install --quiet --disable-pip-version-check playwright
+          "$PY" -m playwright install --with-deps chromium
+          "$PY" coroca/smoke.py build coroca-smoke \
+            --expect-title coroca \
+            --expect-menu-bg "rgb(112, 77, 255)" \
+            --expect-logo-alt coroca
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !inputs.commit_only }}
+        with:
+          name: coroca-build
+          path: build
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && !inputs.commit_only }}
+        with:
+          name: coroca-smoke
+          path: coroca-smoke
+          retention-days: 14
+          if-no-files-found: ignore
+
+      # 変更をブランチ coroca/branding にコミットする(毎回作り直す生成ブランチ)。
+      # build/ dist/ node_modules/ は上流の .gitignore が除外する。スモークテストの出力だけは明示的に消す
+      - name: Commit branding to branch coroca/branding
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf coroca-smoke
+          git checkout -b coroca/branding
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then
+            echo "変更はありません(適用済み)"
+          else
+            git commit -m "coroca: branding (name, icon, accent color, links, privacy)"
+            git push --force origin coroca/branding
+          fi
+
+      - name: Summary
+        run: |
+          {
+            echo ''
+            echo "- ブランチ: \`coroca/branding\`"
+            echo "- 画面の確認(スモークテスト): ${{ steps.smoke.outcome }}"
+            echo "- commit_only: ${{ inputs.commit_only }} / 既定ブランチへの反映: ${{ inputs.merge_to_default_branch }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # 既定のブランチ(develop)へ反映。commit_only のときは確認済みとみなし、通常は画面の確認が通ったときだけ
+      - name: Merge to the default branch
+        if: ${{ inputs.merge_to_default_branch && (inputs.commit_only || steps.smoke.outcome == 'success') }}
+        run: git push origin "HEAD:${{ github.event.repository.default_branch }}"

@@ -249,6 +249,32 @@ edit('src/components/menu-bar/menu-bar.jsx', [
         find: 'href="https://scratch.mit.edu/users/GarboMuffin/#comments"',
         replace: 'href={FEEDBACK_URL}',
         count: 3
+    },
+    {
+        label: '「高度な設定」ボタンのTurboWarpロゴ: import を削除',
+        find: lines("import advancedIcon from './tw-advanced.svg';"),
+        replace: '',
+        removal: true
+    },
+    {
+        label: '「高度な設定」ボタンのTurboWarpロゴ(<img>)を削除し、ラベルは狭い幅でも畳まれないように',
+        find: lines(
+            '                                <img',
+            '                                    src={advancedIcon}',
+            '                                    draggable={false}',
+            '                                    width={20}',
+            '                                    height={20}',
+            '                                />',
+            '                                <span className={styles.collapsibleLabel}>',
+            '                                    <FormattedMessage',
+            '                                        defaultMessage="Advanced"'
+        ).trimEnd(),
+        replace: lines(
+            '                                <span className={styles.corocaPlainLabel}>',
+            '                                    <FormattedMessage',
+            '                                        defaultMessage="Advanced"'
+        ).trimEnd(),
+        applied: '<span className={styles.corocaPlainLabel}>'
     }
 ]);
 edit('src/components/menu-bar/menu-bar.css', [{
@@ -260,9 +286,15 @@ edit('src/components/menu-bar/menu-bar.css', [{
         '}',
         '',
         '.coroca-logo {',
-        '    height: 1.6rem;',
+        '    height: 1.9rem;',
+        '    margin: 0 .25rem 0 .5rem;',
         '    vertical-align: middle;',
         '    user-select: none;',
+        '}',
+        '',
+        '/* アイコンを外したメニュー項目のラベル。.collapsible-label と違い、狭い幅でも畳まれない */',
+        '.coroca-plain-label {',
+        '    margin: 0 .5rem;',
         '}'
     ).trimEnd(),
     applied: '.coroca-logo {'
@@ -421,6 +453,40 @@ editLines(
     '翻訳文中のアプリ名(設定の説明・クラッシュ画面)',
     {optional: true}
 );
+
+// 10. 「高度な設定」のロゴ(TurboWarpのロゴ)のSVGは、どこからも参照されなくなったら削除する
+//     (tw-desktop-icon.svg は同じロゴだが、Desktop版の設定項目が使うので触らない。Web版では表示されない)
+function* walkAll(dir) {
+    for (const ent of fs.readdirSync(dir, {withFileTypes: true})) {
+        if (ent.name === 'node_modules') continue;
+        const p = path.join(dir, ent.name);
+        if (ent.isDirectory()) yield* walkAll(p);
+        else yield p;
+    }
+}
+function deleteIfUnreferenced(file, label) {
+    const abs = path.join(ROOT, file);
+    if (!fs.existsSync(abs)) {
+        record('already', file, label, '既に無い');
+        return;
+    }
+    const base = path.basename(file);
+    const hits = [];
+    for (const f of walkAll(path.join(ROOT, 'src'))) {
+        if (f === abs || !/\.(jsx?|css|html|ejs|json|md)$/i.test(f)) continue;
+        if (fs.readFileSync(f, 'utf8').includes(base)) {
+            hits.push(path.relative(ROOT, f));
+            if (hits.length >= 3) break;
+        }
+    }
+    if (hits.length) {
+        record('skipped', file, label, `まだ参照があるので残します: ${hits.join(', ')}`);
+        return;
+    }
+    record('applied', file, label);
+    if (!DRY) fs.rmSync(abs);
+}
+deleteIfUnreferenced('src/components/menu-bar/tw-advanced.svg', 'TurboWarpロゴのSVG(参照なし)を削除');
 
 // ---------------------------------------------------------------------------------------------------------------
 // 結果の表示
