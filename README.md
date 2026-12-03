@@ -1,4 +1,7 @@
-scratch-gui modified for use in [TurboWarp](https://turbowarp.org/)
+# coroca
+
+coroca is a Scratch mod (work in progress) built on [TurboWarp](https://turbowarp.org/)'s fork of scratch-gui ("scratch-gui modified for use in TurboWarp").
+coroca is not affiliated with Scratch, the Scratch Team, the Scratch Foundation, or TurboWarp.
 
 ## Setup
 
@@ -8,7 +11,7 @@ If you just want to play with the GUI then it's the same process as upstream scr
 
 ## License
 
-TurboWarp's modifications to Scratch are licensed under the GNU General Public License v3.0. See LICENSE or https://www.gnu.org/licenses/ for details.
+TurboWarp's modifications to Scratch are licensed under the GNU General Public License v3.0, and coroca, as a derivative of that work, is distributed under the same license. See LICENSE or https://www.gnu.org/licenses/ for details.
 
 The following is the original license for scratch-gui, which we are required to retain. This is NOT the license of this project.
 

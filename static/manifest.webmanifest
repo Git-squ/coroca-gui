@@ -1,7 +1,7 @@
 {
-  "short_name": "TurboWarp",
-  "name": "TurboWarp",
-  "description": "Mod of Scratch 3 with a compiler, dark mode, and more features.",
+  "short_name": "coroca",
+  "name": "coroca",
+  "description": "A Scratch 3 mod based on TurboWarp.",
   "icons": [
     {
       "src": "images/192.png",
@@ -12,10 +12,16 @@
       "src": "images/512.png",
       "type": "image/png",
       "sizes": "512x512"
+    },
+    {
+      "src": "images/maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
     }
   ],
   "start_url": "editor",
-  "background_color": "#333333",
+  "background_color": "#ffffff",
   "display": "standalone",
-  "theme_color": "#333333"
+  "theme_color": "#704dff"
 }

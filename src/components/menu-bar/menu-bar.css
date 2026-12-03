@@ -54,6 +54,18 @@
     cursor: pointer;
 }
 
+.coroca-logo {
+    height: 1.9rem;
+    margin: 0 .25rem 0 .5rem;
+    vertical-align: middle;
+    user-select: none;
+}
+
+/* アイコンを外したメニュー項目のラベル。.collapsible-label と違い、狭い幅でも畳まれない */
+.coroca-plain-label {
+    margin: 0 .5rem;
+}
+
 .menu-bar-item {
     display: flex;
     text-decoration: none;
