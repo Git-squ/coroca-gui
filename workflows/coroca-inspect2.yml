@@ -1,0 +1,34 @@
+# coroca inspect 2: 圧縮保存の組み込み / コード専用エディタ / 性能計測 のための実ソースを集める(手動実行のみ・1〜2分)
+# 置き場所: .github/workflows/coroca-inspect2.yml
+#
+# 実行したら、Artifacts の coroca-inspect2 をダウンロードして、ZIPのままチャットにアップロードしてください。
+# (固定されたコミットの scratch-vm と scratch-blocks を GitHub から取得します。公開リポジトリなので認証は不要です)
+name: coroca inspect 2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Collect source facts (GUI / pinned VM / blocks)
+        run: bash coroca/inspect2.sh coroca-inspect2
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coroca-inspect2
+          path: coroca-inspect2
+          retention-days: 14
+          include-hidden-files: true
+          if-no-files-found: error

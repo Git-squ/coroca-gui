@@ -1,0 +1,17 @@
+# Cloudflare Pages の _headers (ビルド後に build/_headers へコピーされる)
+# ・js/ と static/assets/ のファイル名には内容ハッシュが入っている(webpackの contenthash)ので、永久にキャッシュしてよい
+# ・HTML は毎回確認させる(更新がすぐ届く)
+# ・COOP/COEP(SharedArrayBuffer用)や CSP は、外部の拡張機能・作品アセットの読み込みを壊す恐れがあるので、性能チューニングの段階で別に検討する
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/*.html
+  Cache-Control: no-cache
+
+/js/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/static/assets/*
+  Cache-Control: public, max-age=31536000, immutable

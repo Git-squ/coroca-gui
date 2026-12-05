@@ -1,0 +1,95 @@
+# coroca deploy cloudflare: ビルド → _headers を付ける → 上限チェック → Cloudflare Pages へ Direct Upload
+# 置き場所: .github/workflows/coroca-deploy-cloudflare.yml
+#
+# 事前準備(初回だけ): Cloudflare の API トークンとアカウントIDを GitHub の Secrets に登録する
+#   → README-ホスティングとドメイン.md の「Cloudflare Pages の初回設定」を参照
+#
+# ビルドは ROOT を指定しない(相対パス)ので、同じビルドが *.pages.dev でも、独自ドメイン(f5.si / eu.org など)でもそのまま動く。
+# 注意: Direct Upload で作ったプロジェクトは、あとから Git連携に切り替えられない(Cloudflareの仕様)。今の構成(Actionsでビルド)ならそのままで問題ない。
+name: coroca deploy cloudflare
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_name:
+        description: 'Cloudflare Pages のプロジェクト名(半角英小文字・数字・ハイフン。初回は自動で作成)'
+        type: string
+        default: coroca
+        required: true
+      branch:
+        description: 'デプロイ先のブランチ名。本番として公開するなら、プロジェクトの production branch と同じ名前(初回作成時にこの名前が本番になる)'
+        type: string
+        default: develop
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coroca-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT: ${{ inputs.project_name }}
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      # 先にSecretsの有無を確認して、15分ビルドしてから失敗する、という無駄を避ける
+      - name: Check secrets
+        run: |
+          missing=0
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!v}" ]; then
+              echo "::error::GitHub の Secret $v が未設定です (Settings → Secrets and variables → Actions → New repository secret)"
+              missing=1
+            fi
+          done
+          [ "$missing" = 0 ]
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # ROOT は指定しない(相対パスのビルド)
+      - name: Build (production)
+        env:
+          NODE_ENV: production
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: npm run build
+
+      - name: Add Cloudflare Pages headers
+        run: cp coroca/hosting/_headers build/_headers
+
+      - name: Check Cloudflare Pages limits
+        run: node coroca/hosting/check-build.mjs build
+
+      # 既にあれば失敗するので無視する(初回だけ作られる)
+      - name: Create Pages project (first time only)
+        run: |
+          npx --yes wrangler@4 pages project create "$PROJECT" --production-branch "$BRANCH" \
+            || echo "(プロジェクトが既にある場合はこのまま続けます)"
+
+      - name: Deploy to Cloudflare Pages
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 pages deploy build --project-name "$PROJECT" --branch "$BRANCH" | tee deploy.log
+          url="$(grep -Eo 'https://[A-Za-z0-9.-]+\.pages\.dev' deploy.log | tail -1 || true)"
+          {
+            echo ''
+            echo '### Cloudflare Pages'
+            echo "- プロジェクト: \`$PROJECT\` / ブランチ: \`$BRANCH\`"
+            echo "- このデプロイのURL: ${url:-(ログから取得できませんでした。Cloudflare のダッシュボードで確認してください)}"
+            echo "- 本番ブランチなら、短いURL: \`https://$PROJECT.pages.dev\` (名前が使われていた場合は別の名前になります)"
+            echo "- 開く場所: 上のURLの末尾に \`/editor.html\`"
+          } >> "$GITHUB_STEP_SUMMARY"
