@@ -1,9 +1,12 @@
-# coroca pages: ビルドしたGUIをGitHub Pagesで公開する(手動実行のみ・任意)
-# 置き場所: .github/workflows/coroca-pages.yml
+# coroca pages: ビルドしたGUIをGitHub Pagesで公開する(手動実行のみ)
+# 置き場所: .github/workflows/coroca-pages.yml  (前のバージョンを置き換える)
 #
 # 事前設定: リポジトリの Settings → Pages → Build and deployment → Source を「GitHub Actions」にする。
 # 注意: GitHub Freeプランでは、Pagesを使えるのは公開(public)リポジトリだけ。
-# 公開URL: https://<ユーザー名>.github.io/<リポジトリ名>/editor.html
+#
+# v2の変更: ROOT を指定しない(相対パスのビルド)ようにした。
+#   これで、同じビルドが https://<user>.github.io/<repo>/ でも、独自ドメイン(Settings → Pages → Custom domain)直下でも動く。
+#   (前のバージョンは ROOT を /<repo>/ に固定していたので、独自ドメインでは壊れていた)
 name: coroca pages
 
 on:
@@ -33,12 +36,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # プロジェクトページは https://<user>.github.io/<repo>/ のサブパスで配信されるので ROOT を合わせる
-      - name: Build (production, sub-path)
+      - name: Build (production)
         env:
           NODE_ENV: production
           NODE_OPTIONS: --max-old-space-size=4096
-          ROOT: /${{ github.event.repository.name }}/
         run: npm run build
 
       - uses: actions/configure-pages@v6
